@@ -42,8 +42,14 @@ class HttpsMonitoringClient {
 }
 class Receipt {
   +eventId: UUID
-  +accepted: Boolean
+  +status: DeliveryStatus
 }
+enum DeliveryStatus {
+  ACCEPTED
+  REJECTED
+  UNKNOWN
+}
+Receipt --> DeliveryStatus
 EventRouter ..> Observation : принимает
 EventRouter --> AlertPolicy : определяет срочность
 EventRouter --> MonitoringPort : передаёт наблюдение
@@ -53,9 +59,13 @@ note right of HttpsMonitoringClient
   При тайм-ауте повторяет запрос
   с исходным eventId в пределах
   бюджета времени доставки.
+  Когда время истекло без ответа,
+  возвращает статус UNKNOWN.
+  При отказе мониторинга терминал
+  может не получить сигнал вовремя.
 end note
 note bottom of Receipt
-  Подтверждает приём мониторингом.
+  ACCEPTED означает приём мониторингом.
   Дежурный подтверждает тревогу
   отдельно на терминале.
 end note
