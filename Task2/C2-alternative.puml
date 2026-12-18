@@ -1,0 +1,70 @@
+@startuml
+!include <C4/C4_Container>
+title C2 • Видеоаналитика в секциях
+LAYOUT_TOP_DOWN()
+
+System_Ext(idp, "Провайдер идентификации", "Централизованный вход пользователей")
+System_Ext(portal, "Веб-портал", "Аналитик и директор")
+System_Ext(partner, "Партнёр", "Версии моделей")
+System_Ext(erp, "1С:Агро", "Складские остатки")
+System_Ext(bi, "Корпоративная аналитика", "Kafka → ETL → ClickHouse → Power BI")
+System_Ext(store, "MinIO", "Хранилище моделей")
+
+System_Boundary(center, "Центральная система мониторинга") {
+    Container(fleet, "Управление агентами", "REST API", "Фермы, права, версии моделей и задания")
+    Container(ingest, "Приём событий", "HTTPS + Kafka Producer", "Проверяет повторы и публикует события")
+    Container(metrics, "Метрики", "REST API + Kafka Consumer", "Сводит данные ферм, применяет формулы аналитика")
+    ContainerDb(central, "Данные центра", "PostgreSQL", "Отдельные схемы сервисов")
+}
+
+System_Boundary(farm, "Агент • один сервер на ферму") {
+    Container(syncAgent, "Синхронизация", "HTTPS-клиент", "Доставляет события, получает задания и права")
+    Container(monitor, "Мониторинг поголовья", "REST API", "Численность по секциям, история наблюдений и тревог")
+    Container(feed, "Кормление и поение", "REST API + OPC UA", "Рационы, расход по секциям, прогноз и состояние фильтров")
+    ContainerDb(localDb, "Данные фермы", "PostgreSQL", "Схемы сервисов и очереди отправки")
+}
+
+System_Boundary(section, "Автономная видеоаналитика • на секцию") {
+    Container(vision, "Видеоаналитика", "Среда модели партнёра", "Распознаёт угрозы, считает животных")
+    Container(panel, "Терминал дежурного", "Проводная панель", "Подаёт сигнал и принимает подтверждение")
+    ContainerDb(bufferDb, "Журнал секции", "SQLite", "Непереданные наблюдения и подтверждения")
+}
+
+System_Boundary(control, "Промышленная автоматизация") {
+    Container(plc, "Контроллер", "Программа ПЛК", "Хранит расписание и контролирует фильтры")
+    Container(hmi, "Пульт", "HMI", "Аварийный сигнал и ручное управление")
+}
+System_Ext(app, "Мобильное приложение", "Ветврач и зоотехник")
+System_Ext(cameras, "Камеры", "День и ночь")
+System_Ext(devices, "Оборудование", "Кормушки, поилки и датчики")
+Person(duty, "Дежурный оператор")
+
+Rel(portal, idp, "Вход пользователей", "OpenID Connect")
+Rel(app, idp, "Вход пользователей", "OpenID Connect")
+Rel(portal, metrics, "Формулы и сводки", "HTTPS")
+Rel(partner, fleet, "Поставляет модели", "HTTPS")
+Rel(fleet, store, "Хранит и читает модели", "S3")
+Rel(fleet, central, "Ведёт реестр и задания", "SQL")
+Rel(ingest, central, "Сохраняет события и очередь", "SQL")
+Rel(metrics, central, "Хранит правила и сводки", "SQL")
+Rel(ingest, bi, "Публикует события", "Kafka")
+Rel(metrics, bi, "Читает события, публикует показатели", "Kafka")
+Rel(metrics, erp, "Запрашивает остатки", "HTTPS")
+Rel(syncAgent, fleet, "Получает права и модели, подтверждает задания", "HTTPS/mTLS")
+Rel(syncAgent, ingest, "Передаёт события и базовые показатели", "HTTPS/mTLS")
+Rel(syncAgent, localDb, "Обновляет права, выгружает очереди", "SQL")
+Rel(monitor, localDb, "Наблюдения и события", "SQL")
+Rel(feed, localDb, "Рационы и события", "SQL")
+Rel(app, monitor, "Проверяет наблюдения", "HTTPS")
+Rel(app, feed, "Задаёт рацион, читает прогноз", "HTTPS")
+Rel(feed, plc, "Задаёт расписание, читает телеметрию", "OPC UA")
+Rel(plc, devices, "Управляет подачей, читает датчики", "Адаптеры устройств")
+Rel(hmi, plc, "Читает аварии, передаёт команды", "OPC UA")
+Rel(duty, hmi, "Принимает сигнал и управляет вручную")
+Rel(cameras, vision, "Передают видео", "RTSP/RTP")
+Rel(syncAgent, vision, "Обновляет модель", "HTTPS")
+Rel(vision, monitor, "Передаёт наблюдения и тревоги", "HTTPS")
+Rel(vision, bufferDb, "Записывает до приёма агентом", "SQL")
+Rel(vision, panel, "Тревоги и подтверждения", "Локальный WebSocket")
+Rel(duty, panel, "Принимает и подтверждает тревогу")
+@enduml

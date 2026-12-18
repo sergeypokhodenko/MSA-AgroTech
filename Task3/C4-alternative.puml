@@ -1,0 +1,75 @@
+@startuml
+title C4 • Уровень 4 • Маршрутизация событий • Автономное устройство секции
+hide empty members
+skinparam shadowing false
+skinparam ArrowColor #375878
+skinparam NoteBackgroundColor #FFF5DA
+skinparam NoteBorderColor #C09539
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #E6F4FF
+skinparam classBorderColor #21618C
+
+class Observation {
+  +eventId: UUID
+  +sectionId: UUID
+  +cameraId: UUID
+  +observedAt: Instant
+  +modelVersion: String
+  +animalCount: Integer
+  +kind: ObservationKind
+}
+enum ObservationKind {
+  COUNT
+  ILLNESS
+  DEATH
+  AGITATION
+  FIGHT
+  CRUSHING_RISK
+}
+class AlertPolicy {
+  +requiresAlert(kind: ObservationKind): Boolean
+}
+Observation --> ObservationKind
+
+class SectionRouter {
+  +route(event: Observation)
+  +acknowledge(ack: OperatorAck)
+  +restoreAlerts()
+}
+class OperatorAck {
+  +eventId: UUID
+  +alertId: UUID
+  +operatorId: UUID
+  +confirmedAt: Instant
+}
+interface TerminalPort {
+  +signal(alert: Observation)
+  +clear(alertId: UUID)
+}
+class WebSocketTerminal {
+  +onConfirmation(ack: OperatorAck)
+}
+interface SectionJournal {
+  +append(event: Observation, urgent: Boolean)
+  +confirm(ack: OperatorAck)
+  +activeAlerts(): Observation[]
+}
+class SqliteJournal
+SectionRouter ..> Observation : принимает
+SectionRouter --> AlertPolicy : определяет срочность
+SectionRouter --> TerminalPort : подаёт сигнал
+SectionRouter --> SectionJournal : сохраняет локально
+WebSocketTerminal ..|> TerminalPort
+WebSocketTerminal ..> SectionRouter : передаёт подтверждение
+SectionRouter ..> OperatorAck
+SqliteJournal ..|> SectionJournal
+note bottom of OperatorAck
+  alertId ссылается на eventId тревоги.
+  Подтверждение имеет свой eventId.
+end note
+note bottom of SqliteJournal
+  Отправка на сервер выполняется
+  отдельным компонентом. Приём сервером
+  не снимает активную тревогу.
+end note
+@enduml

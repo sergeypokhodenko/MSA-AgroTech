@@ -1,0 +1,27 @@
+@startuml
+!include <C4/C4_Component>
+title C3 • Видеоаналитика • Сервер фермы
+skinparam shadowing false
+
+System_Ext(cameras, "Камеры", "Дневная и ночная съёмка")
+Container(syncAgent, "Синхронизация", "HTTPS", "Получает модели из центра")
+
+Container_Boundary(vision, "Видеоаналитика") {
+    Component(stream, "Приём видео", "RTSP/RTP", "Декодирует кадры и определяет секцию")
+    Component(models, "Управление моделями", "Загрузчик", "Проверяет версию и переключает модель")
+    Component(inference, "Распознавание", "Модель партнёра", "Оценивает поведение и считает животных")
+    Component(events, "Формирование наблюдений", "Обработчик результатов", "Присваивает идентификатор и фиксирует версию модели")
+    Component(router, "Маршрутизация событий", "EventRouter", "Определяет срочность и передаёт наблюдение")
+}
+Container(monitor, "Мониторинг поголовья", "REST API", "Принимает наблюдения и ведёт историю")
+Container(panel, "Терминал дежурного", "Проводная панель", "Подаёт сигнал и принимает подтверждение")
+
+Rel(cameras, stream, "Видеопотоки", "RTSP/RTP")
+Rel(syncAgent, models, "Обновляет модель", "HTTPS")
+Rel(stream, inference, "Кадры секции")
+Rel(models, inference, "Активная модель")
+Rel(inference, events, "Результаты анализа")
+Rel(events, router, "Наблюдение")
+Rel(router, monitor, "Наблюдение и признак тревоги", "HTTPS")
+Rel(monitor, panel, "Тревоги и подтверждения", "WebSocket/TLS")
+@enduml

@@ -1,0 +1,72 @@
+@startuml
+title C4 • Уровень 4 • Маршрутизация событий • Сервер фермы
+hide empty members
+skinparam shadowing false
+skinparam ArrowColor #375878
+skinparam NoteBackgroundColor #FFF5DA
+skinparam NoteBorderColor #C09539
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #E6F4FF
+skinparam classBorderColor #21618C
+
+class Observation {
+  +eventId: UUID
+  +sectionId: UUID
+  +cameraId: UUID
+  +observedAt: Instant
+  +modelVersion: String
+  +animalCount: Integer
+  +kind: ObservationKind
+}
+enum ObservationKind {
+  COUNT
+  ILLNESS
+  DEATH
+  AGITATION
+  FIGHT
+  CRUSHING_RISK
+}
+class AlertPolicy {
+  +requiresAlert(kind: ObservationKind): Boolean
+}
+Observation --> ObservationKind
+
+class EventRouter {
+  +route(event: Observation): Receipt
+}
+interface MonitoringPort {
+  +submit(event: Observation, urgent: Boolean): Receipt
+}
+class HttpsMonitoringClient {
+  +submit(event: Observation, urgent: Boolean): Receipt
+}
+class Receipt {
+  +eventId: UUID
+  +status: DeliveryStatus
+}
+enum DeliveryStatus {
+  ACCEPTED
+  REJECTED
+  UNKNOWN
+}
+Receipt --> DeliveryStatus
+EventRouter ..> Observation : принимает
+EventRouter --> AlertPolicy : определяет срочность
+EventRouter --> MonitoringPort : передаёт наблюдение
+MonitoringPort ..> Receipt : возвращает
+HttpsMonitoringClient ..|> MonitoringPort
+note right of HttpsMonitoringClient
+  При тайм-ауте повторяет запрос
+  с исходным eventId в пределах
+  бюджета времени доставки.
+  Когда время истекло без ответа,
+  возвращает статус UNKNOWN.
+  При отказе мониторинга терминал
+  может не получить сигнал вовремя.
+end note
+note bottom of Receipt
+  ACCEPTED означает приём мониторингом.
+  Дежурный подтверждает тревогу
+  отдельно на терминале.
+end note
+@enduml

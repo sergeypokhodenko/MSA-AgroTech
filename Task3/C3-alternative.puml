@@ -1,0 +1,32 @@
+@startuml
+!include <C4/C4_Component>
+title C3 • Видеоаналитика • Автономное устройство секции
+skinparam shadowing false
+
+System_Ext(cameras, "Камеры", "Дневная и ночная съёмка")
+Container(syncAgent, "Синхронизация", "HTTPS", "Получает модели из центра")
+
+Container_Boundary(vision, "Видеоаналитика") {
+    Component(stream, "Приём видео", "RTSP/RTP", "Декодирует кадры и определяет секцию")
+    Component(models, "Управление моделями", "Загрузчик", "Проверяет версию и переключает модель")
+    Component(inference, "Распознавание", "Модель партнёра", "Оценивает поведение и считает животных")
+    Component(events, "Формирование наблюдений", "Обработчик результатов", "Присваивает идентификатор и фиксирует версию модели")
+    Component(router, "Маршрутизация событий", "SectionRouter", "Оповещает на месте и регистрирует подтверждения")
+    Component(sender, "Доставка агенту", "Фоновый процесс", "Повторяет отправку до приёма агентом")
+    events -[hidden]down-> sender
+}
+Container(panel, "Терминал дежурного", "Проводная панель", "Подаёт сигнал и принимает подтверждение")
+ContainerDb(journal, "Журнал секции", "SQLite", "Активные тревоги и очередь событий")
+Container(monitor, "Мониторинг поголовья", "REST API", "Принимает наблюдения и ведёт историю")
+
+Rel(cameras, stream, "Видеопотоки", "RTSP/RTP")
+Rel(syncAgent, models, "Обновляет модель", "HTTPS")
+Rel(stream, inference, "Кадры секции")
+Rel(models, inference, "Активная модель")
+Rel(inference, events, "Результаты анализа")
+Rel(events, router, "Наблюдение")
+Rel(router, panel, "Тревоги и подтверждения", "WebSocket")
+Rel(router, journal, "Сохраняет события", "SQL")
+Rel(sender, journal, "Читает очередь и отмечает доставку", "SQL")
+Rel(sender, monitor, "События и подтверждения оператора", "HTTPS")
+@enduml
