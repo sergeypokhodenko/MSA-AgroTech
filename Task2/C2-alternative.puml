@@ -3,6 +3,7 @@
 title C2 • Видеоаналитика в секциях
 LAYOUT_TOP_DOWN()
 
+System_Ext(idp, "Провайдер идентификации", "Централизованный вход пользователей")
 System_Ext(portal, "Веб-портал", "Аналитик и директор")
 System_Ext(partner, "Партнёр", "Версии моделей")
 System_Ext(erp, "1С:Агро", "Складские остатки")
@@ -12,14 +13,14 @@ System_Ext(store, "MinIO", "Хранилище моделей")
 System_Boundary(center, "Центральная система мониторинга") {
     Container(fleet, "Управление агентами", "REST API", "Фермы, права, версии моделей и задания")
     Container(ingest, "Приём событий", "HTTPS + Kafka Producer", "Проверяет повторы и публикует события")
-    Container(metrics, "Метрики", "REST API + Kafka Consumer", "Считает показатели и сводит прогнозы с остатками")
+    Container(metrics, "Метрики", "REST API + Kafka Consumer", "Сводит данные ферм, применяет формулы аналитика")
     ContainerDb(central, "Данные центра", "PostgreSQL", "Отдельные схемы сервисов")
 }
 
 System_Boundary(farm, "Агент • один сервер на ферму") {
     Container(syncAgent, "Синхронизация", "HTTPS-клиент", "Доставляет события, получает задания и права")
-    Container(monitor, "Мониторинг поголовья", "REST API", "История наблюдений и тревог")
-    Container(feed, "Кормление и поение", "REST API + OPC UA", "Рационы, расход, прогноз и состояние фильтров")
+    Container(monitor, "Мониторинг поголовья", "REST API", "Численность по секциям, история наблюдений и тревог")
+    Container(feed, "Кормление и поение", "REST API + OPC UA", "Рационы, расход по секциям, прогноз и состояние фильтров")
     ContainerDb(localDb, "Данные фермы", "PostgreSQL", "Схемы сервисов и очереди отправки")
 }
 
@@ -38,6 +39,8 @@ System_Ext(cameras, "Камеры", "День и ночь")
 System_Ext(devices, "Оборудование", "Кормушки, поилки и датчики")
 Person(duty, "Дежурный оператор")
 
+Rel(portal, idp, "Вход пользователей", "OpenID Connect")
+Rel(app, idp, "Вход пользователей", "OpenID Connect")
 Rel(portal, metrics, "Формулы и сводки", "HTTPS")
 Rel(partner, fleet, "Поставляет модели", "HTTPS")
 Rel(fleet, store, "Хранит и читает модели", "S3")
@@ -48,7 +51,7 @@ Rel(ingest, bi, "Публикует события", "Kafka")
 Rel(metrics, bi, "Читает события, публикует показатели", "Kafka")
 Rel(metrics, erp, "Запрашивает остатки", "HTTPS")
 Rel(syncAgent, fleet, "Получает права и модели, подтверждает задания", "HTTPS/mTLS")
-Rel(syncAgent, ingest, "Отправляет пакеты событий", "HTTPS/mTLS")
+Rel(syncAgent, ingest, "Передаёт события и базовые показатели", "HTTPS/mTLS")
 Rel(syncAgent, localDb, "Обновляет права, выгружает очереди", "SQL")
 Rel(monitor, localDb, "Наблюдения и события", "SQL")
 Rel(feed, localDb, "Рационы и события", "SQL")
